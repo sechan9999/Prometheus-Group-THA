@@ -119,6 +119,7 @@ browser ──► localhost:8080 ──► [frontend Service, NodePort 30080]
 - **Both deployments:**
   - **2 replicas**, rolling updates with `maxUnavailable: 0`, and startup, readiness and liveness probes.
   - A `preStop` delay so a redeploy doesn't drop requests. This was verified with continuous traffic during a rolling restart of both apps.
+  - A PodDisruptionBudget per app (`maxUnavailable: 1`), so a node drain or cluster upgrade evicts one pod at a time and never takes the last ready one.
   - **Hardened pods:** non-root user, read-only root filesystem, all Linux capabilities dropped, `RuntimeDefault` seccomp profile, and no service-account token mounted. nginx gets `emptyDir` volumes for the config it renders at startup and for `/tmp`.
 - **Frontend nginx:**
   - Serves the app, falling back to `index.html` for any page route.

@@ -1,0 +1,16 @@
+# Limits voluntary disruptions (node drains, cluster upgrades, autoscaler scale-down) so
+# they never take the last ready backend pod. Only evictions are checked: kubectl delete,
+# OOMKills and node crashes bypass it. maxUnavailable (not minAvailable: 2) keeps
+# drains possible at any replica count.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+spec:
+  maxUnavailable: 1
+  # Let a drain evict pods that are already not Ready (e.g. CrashLoopBackOff), which
+  # protect no traffic, instead of letting them block node maintenance.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: backend
