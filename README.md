@@ -128,7 +128,7 @@ browser ──► localhost:8080 ──► [frontend Service, NodePort 30080]
   - Sends a strict CSP (`script-src 'self'`) and other security headers.
   - Has a `/healthz` endpoint.
 - **Configuration:**
-  - The backend reads `deploy/k8s/base/backend-configmap.yaml`.
+  - The backend reads `deploy/k8s/base/backend-config.env`, which kustomize turns into a ConfigMap with a content-hash suffix: changing a value and re-applying rolls the backend out automatically, and `kubectl rollout undo` restores the previous values.
   - The frontend reads `BACKEND_URL` from its environment, and nginx's template renders it into the config at startup.
 - The `local` overlay uses the locally built `:local` images (never pulled) and the NodePort.
 
