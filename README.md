@@ -111,7 +111,7 @@ browser ──► localhost:8080 ──► [frontend Service, NodePort 30080]
                                                        └─► backend pods (Node) ──► Yahoo Finance
 ```
 
-- **Only the frontend is exposed.** The backend is a ClusterIP Service that only the frontend's nginx can reach. The browser calls the API on the same origin, so there's no CORS and no backend URL built into the frontend bundle.
+- **Only the frontend is exposed.** The backend is a ClusterIP Service, and NetworkPolicies (`deploy/k8s/base/networkpolicies.yaml`) deny all incoming traffic in the namespace except to the frontend on 8080 and from the frontend to the backend on 3000, so no other pod in the cluster can call the backend. The browser calls the API on the same origin, so there's no CORS and no backend URL built into the frontend bundle.
 - **Client IPs are kept end to end:**
   - The NodePort uses `externalTrafficPolicy: Local`, so the client's IP isn't replaced with the node's.
   - nginx sets `X-Forwarded-For`.
