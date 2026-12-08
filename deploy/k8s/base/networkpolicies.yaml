@@ -1,9 +1,9 @@
-# Ingress lockdown for the namespace: deny everything, then allow only the paths the
-# app uses. Policies match pod labels, so they follow pods as they are replaced.
-# Requires a CNI that enforces NetworkPolicy (kind's kindnet does since kind v0.24;
-# on a CNI that doesn't, these objects are accepted but have no effect).
-# Egress is not restricted: the backend must reach Yahoo Finance, and NetworkPolicy
-# can only filter by IP range, not by domain.
+# Ingress and egress lockdown for the namespace: deny everything in both directions,
+# then allow only the paths the app uses. Policies match pod labels, so they follow
+# pods as they are replaced. Requires a CNI that enforces NetworkPolicy (kind's kindnet
+# does since kind v0.24; on a CNI that doesn't, these objects are accepted but have no
+# effect). With both directions locked, every connection needs an egress rule at the
+# source and an ingress rule at the destination.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -48,4 +48,86 @@ spec:
   ingress:
     - ports:
         - port: 8080
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+spec:
+  podSelector: {} # every pod in the namespace
+  policyTypes:
+    - Egress # no egress rules = deny all outgoing
+---
+# Every pod needs cluster DNS, or nothing that uses a hostname works. TCP is used for
+# large responses.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# Outbound half of frontend -> backend (backend-from-frontend is the inbound half).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-to-backend-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: backend
+      ports:
+        - port: 3000
+          protocol: TCP
+---
+# The backend calls Yahoo Finance over HTTPS. NetworkPolicy can only match IP ranges
+# and Yahoo's addresses change, so this allows 443 to the public internet while
+# excluding private ranges: no other pods or Services, no Kubernetes API, no node
+# network, no cloud metadata endpoint (169.254.169.254). Restricting to Yahoo by name
+# would need an FQDN-aware CNI policy or an egress proxy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-to-internet-https
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: backend
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - port: 443
           protocol: TCP
