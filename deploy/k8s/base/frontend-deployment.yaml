@@ -33,9 +33,14 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # nginx proxies /api/* here: the backend Service, resolved by cluster DNS.
+            # nginx proxies /api/* here: the backend Service, resolved by cluster DNS per
+            # request. nginx's resolver ignores search domains, so the name is fully qualified.
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
             - name: BACKEND_URL
-              value: http://backend
+              value: http://backend.$(POD_NAMESPACE).svc.cluster.local
           resources:
             requests:
               cpu: 20m

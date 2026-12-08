@@ -14,6 +14,8 @@ RUN npx ng build --configuration production
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 # Upstream for /api/*; the nginx entrypoint substitutes it into the config template at start.
 ENV BACKEND_URL=http://backend
+# Export the pod's DNS servers as NGINX_LOCAL_RESOLVERS for the template's resolver directive.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist/intraday-market-data/browser /usr/share/nginx/html

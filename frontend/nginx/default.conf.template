@@ -1,7 +1,13 @@
 # Rendered by the nginx image's entrypoint (envsubst) into /etc/nginx/conf.d/default.conf.
-# Only defined environment variables (${BACKEND_URL}) are substituted; nginx's own
-# $variables are left untouched.
+# Only defined environment variables (${BACKEND_URL}, ${NGINX_LOCAL_RESOLVERS}) are
+# substituted; nginx's own $variables are left untouched.
 server {
+  # Resolve the backend per request (cached 10s) instead of once at startup, so nginx
+  # still starts when DNS is briefly unavailable and follows Service IP changes.
+  # NGINX_LOCAL_RESOLVERS is filled from /etc/resolv.conf by the image's entrypoint.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+  resolver_timeout 5s;
+
   listen 8080;
   server_name _;
   root /usr/share/nginx/html;
@@ -14,7 +20,11 @@ server {
   # Same-origin API: the browser calls /api/*, nginx forwards it to the backend
   # service, so the backend needs no public exposure and CORS never comes into play.
   location /api/ {
-    proxy_pass ${BACKEND_URL};
+    # A variable in proxy_pass makes nginx resolve at request time. The resolver does
+    # not apply resolv.conf search domains, so BACKEND_URL must be a fully qualified
+    # name in Kubernetes (Docker's embedded DNS resolves bare service names).
+    set $backend_upstream ${BACKEND_URL};
+    proxy_pass $backend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
