@@ -1,0 +1,23 @@
+# Scales the backend on CPU, measured as a percentage of the container's CPU request
+# (50m), so requests must stay set and realistic. Needs metrics-server in the cluster;
+# scripts/k8s-local.sh installs it in kind. The HPA owns the replica count, which is
+# why backend-deployment.yaml sets no `replicas`. Scale-down keeps the default
+# 300s stabilization window to avoid flapping while new pods have no CPU readings yet.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
