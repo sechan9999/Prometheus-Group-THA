@@ -8,7 +8,6 @@ labels:
     includeSelectors: false
 resources:
   - namespace.yaml
-  - backend-configmap.yaml
   - backend-deployment.yaml
   - backend-service.yaml
   - backend-pdb.yaml
@@ -17,3 +16,10 @@ resources:
   - frontend-service.yaml
   - frontend-pdb.yaml
   - networkpolicies.yaml
+# Hashed ConfigMap: the name gets a content-hash suffix and kustomize rewrites the
+# Deployment's reference, so a config change changes the pod template and triggers a
+# rolling update (plain ConfigMap edits are only seen after a manual restart).
+configMapGenerator:
+  - name: backend-config
+    envs:
+      - backend-config.env
