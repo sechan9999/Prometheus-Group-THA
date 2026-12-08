@@ -117,9 +117,10 @@ browser ──► localhost:8080 ──► [frontend Service, NodePort 30080]
   - nginx sets `X-Forwarded-For`.
   - The backend runs with `TRUST_PROXY=1`, so the rate limiter counts each client separately.
 - **Both deployments:**
-  - **2 replicas**, rolling updates with `maxUnavailable: 0`, and startup, readiness and liveness probes.
+  - **2 replicas** (the backend autoscales from 2 to 5 on CPU, see below), rolling updates with `maxUnavailable: 0`, and startup, readiness and liveness probes.
   - A `preStop` delay so a redeploy doesn't drop requests. This was verified with continuous traffic during a rolling restart of both apps.
   - A PodDisruptionBudget per app (`maxUnavailable: 1`), so a node drain or cluster upgrade evicts one pod at a time and never takes the last ready one.
+- **Backend autoscaling:** a HorizontalPodAutoscaler scales the backend between 2 and 5 replicas at 70% of its CPU request. It owns the replica count, so the backend Deployment sets no `replicas`. `scripts/k8s-local.sh up` installs metrics-server (v0.9.1) in the kind cluster for it; on another cluster, metrics-server must already be installed.
   - **Hardened pods:** non-root user, read-only root filesystem, all Linux capabilities dropped, `RuntimeDefault` seccomp profile, and no service-account token mounted. nginx gets `emptyDir` volumes for the config it renders at startup and for `/tmp`.
 - **Frontend nginx:**
   - Serves the app, falling back to `index.html` for any page route.

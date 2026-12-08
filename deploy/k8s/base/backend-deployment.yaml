@@ -3,7 +3,8 @@ kind: Deployment
 metadata:
   name: backend
 spec:
-  replicas: 2
+  # No `replicas`: backend-hpa.yaml owns the count (2-5). Setting it here would reset
+  # the Deployment to that number on every apply and fight the HPA.
   revisionHistoryLimit: 3
   selector:
     matchLabels:

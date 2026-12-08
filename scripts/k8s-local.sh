@@ -14,6 +14,7 @@ set -euo pipefail
 CLUSTER="intraday-market-data"
 CONTEXT="kind-${CLUSTER}"
 NAMESPACE="intraday-market-data"
+METRICS_SERVER_URL="https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml"
 BACKEND_IMAGE="intraday-market-data-api:local"
 FRONTEND_IMAGE="intraday-market-data-web:local"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,6 +39,17 @@ create_cluster() {
   fi
 }
 
+# The backend HPA needs CPU metrics. kind's kubelets use self-signed certs, hence
+# --kubelet-insecure-tls (local clusters only).
+install_metrics_server() {
+  echo "==> Installing metrics-server"
+  kc apply -f "${METRICS_SERVER_URL}"
+  if ! kc -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls; then
+    kc -n kube-system patch deploy metrics-server --type=json       -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+  fi
+  kc -n kube-system rollout status deploy/metrics-server --timeout=120s
+}
+
 deploy() {
   cluster_exists || { echo "error: cluster '${CLUSTER}' not found; run '$0 up'" >&2; exit 1; }
   echo "==> Building ${BACKEND_IMAGE}"
@@ -58,7 +70,7 @@ deploy() {
 }
 
 case "${1:-}" in
-  up)     require docker kind kubectl; create_cluster; deploy ;;
+  up)     require docker kind kubectl; create_cluster; install_metrics_server; deploy ;;
   deploy) require docker kind kubectl; deploy ;;
   status) kc -n "${NAMESPACE}" get pods,svc -o wide ;;
   logs)   kc -n "${NAMESPACE}" logs -f -l "app.kubernetes.io/component=${2:-backend}" --max-log-requests=10 ;;
